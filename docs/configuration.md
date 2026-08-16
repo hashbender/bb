@@ -670,11 +670,12 @@ Plugin state lives under the data dir:
                                    commands, injected into agent threads)
 ```
 
-BB's official plugins (GitHub, Docs, Memory, and Tasks) ship bundled
+BB's official plugins (GitHub, Docs, Memory, Tasks, and Tenki Cloud) ship bundled
 inside the app and install from the local bundled copy — no network, no remote catalog.
-Discover them with `bb plugin search` or Extensions → Plugins → Browse; users
-cannot add, remove, or configure the bundled official plugin set. Installed official
-plugins are pinned to the bundled copy and update with BB app releases. Local
+Discover them with `bb plugin search` or Extensions → Plugins → Browse. Users
+cannot add or remove entries from the bundled official catalog; installed
+plugins can still expose their own settings. Official plugins are pinned to the
+bundled copy and update with BB app releases. Local
 path installs remain available directly through `bb plugin install ./path` or
 `path:...`, and direct `npm:`/`git:` installs stay supported.
 
@@ -731,6 +732,76 @@ refused — use `bb plugin update`. Before activation bb snapshots the plugin
 database, host-managed settings/storage/schedules, secrets, and registration.
 A failed activation restores that snapshot and records the latest failure on
 the plugin so it can be surfaced as needing attention.
+
+### Tenki Cloud plugin
+
+The optional official Tenki Cloud plugin provisions an outbound-only Tenki
+microVM and enrolls BB's existing host daemon inside it. Install and configure
+it after pairing the builtin `connect` plugin:
+
+```bash
+bb plugin install tenki
+bb plugin config tenki set apiKey <tk-workspace-api-key>
+bb plugin reload tenki
+bb tenki create --name demo --json
+```
+
+`apiKey` is a server-side secret setting. The plugin always sends it to Tenki's
+official API endpoint; that destination is not configurable. `maxDurationMinutes`
+defaults to `120` and accepts 30–1440; `pauseRetentionMinutes` defaults to
+`1440` and accepts 60–10080.
+Each create uses 2 vCPU, 4096 MiB memory, a 10 GiB disk, outbound networking,
+no inbound networking, and the configured hard lifetime cap.
+
+```bash
+bb tenki list [--json]
+bb tenki status <sandbox-id> [--json]
+bb tenki pause <sandbox-id> [--json]
+bb tenki resume <sandbox-id> [--json]
+bb tenki terminate <sandbox-id> --yes [--json]
+```
+
+Create returns both a Tenki sandbox ID and a BB machine ID. A deterministic
+smoke test needs no provider login:
+
+```bash
+bb terminal create --machine <machine-id> \
+  --command 'sh -lc "node --version; sleep 5"' --json
+bb terminal output <terminal-id>
+```
+
+Before cloning a private repository, configure its Git credentials on the
+machine. Before spawning an agent thread, log that provider in on the machine.
+Then the ordinary `bb project source add <project-id> --machine <machine-id>
+--clone` and `bb thread spawn --project <project-id> --machine <machine-id>
+--prompt "..."` surfaces target Tenki.
+
+SDK callers use the generic plugin RPC surface and supply their output schema:
+
+```ts
+import { z } from "zod";
+
+const created = await sdk.plugins.callRpc({
+  pluginId: "tenki",
+  method: "create",
+  input: { name: "demo" },
+  outputSchema: z
+    .object({
+      sandboxId: z.string(),
+      hostId: z.string().nullable(),
+      hostStatus: z.enum(["connected", "disconnected"]).nullable(),
+    })
+    .passthrough(),
+});
+```
+
+Use the same call with `list` (`input: null`) or `status`, `pause`, `resume`,
+and `terminate` (`input: { sandboxId }`) and a matching output schema.
+
+Pause/resume preserves the same enrolled BB host. A guest that was shut down
+instead of paused cannot restore the unsupervised daemon; terminate it and
+create a replacement. Always terminate a demo explicitly even though the hard
+lifetime cap bounds accidental spend.
 
 ### Provider retry plugin
 

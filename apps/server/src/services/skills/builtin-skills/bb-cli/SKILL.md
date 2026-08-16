@@ -479,6 +479,48 @@ For review or fix pipelines, get the environment ID from
   optimistically clearing its banner. Use `bb thread clear-goal <id>` to clear
   a Codex thread's durable active Goal. Both wait for provider confirmation.
 
+## Tenki Cloud
+
+- Tenki Cloud is an opt-in official plugin that provisions an outbound-only
+  microVM and enrolls it as an ordinary BB machine. It requires a paired
+  `connect` plugin.
+- Install and configure it with `bb plugin install tenki`, `bb plugin config
+  tenki set apiKey <tk-workspace-api-key>`, then `bb plugin reload tenki`.
+- `bb tenki create [--name <name>] [--json]` returns `sandboxId` and `hostId`.
+  Manage it with `bb tenki list`, `status <sandbox-id>`, `pause <sandbox-id>`,
+  `resume <sandbox-id>`, and `terminate <sandbox-id> --yes`; all accept
+  `--json`.
+- For a provider-free proof, run `bb terminal create --machine <host-id>
+  --command 'sh -lc "node --version; sleep 5"' --json`, then `bb terminal output
+  <terminal-id>`. Provider threads require that provider's login on the Tenki
+  machine; private clones also require Git credentials there.
+- Use the returned host with ordinary BB commands: `bb project source add
+  <project-id> --machine <host-id> --clone`, then `bb thread spawn --project
+  <project-id> --machine <host-id> --prompt "..."`.
+- New sandboxes default to a two-hour maximum and one-day paused-state
+  retention. Configure future sessions with `maxDurationMinutes` (30–1440)
+  and `pauseRetentionMinutes` (60–10080). Terminate demos explicitly to remove
+  both the Tenki session and BB host.
+
+SDK callers use the generic plugin RPC surface and must provide an output
+schema:
+
+```ts
+import { z } from "zod";
+
+const created = await sdk.plugins.callRpc({
+  pluginId: "tenki",
+  method: "create",
+  input: { name: "demo" },
+  outputSchema: z
+    .object({ sandboxId: z.string(), hostId: z.string().nullable() })
+    .passthrough(),
+});
+```
+
+The other methods are `list` (`input: null`) and `status`, `pause`, `resume`,
+and `terminate` (`input: { sandboxId }`) with matching output schemas.
+
 ## Memory
 
 - Memory is an opt-in official plugin bundled with the app. Install it with
@@ -723,7 +765,7 @@ them by mixing ink into canvas), the `--primary` accent, the secondary text tier
   (except `side-chat`, which is gated by the **"Side chat plugin"**
   experiment); official plugins install from the bundled store on demand.
 - **BB Official plugins** (store under `/api/v1/plugin-catalog`):
-  - BB's official plugins (GitHub, Docs, Memory, and Tasks) ship
+  - BB's official plugins (GitHub, Docs, Memory, Tasks, and Tenki Cloud) ship
     bundled inside the app and install from the local copy — no network. Installed official
     plugins are pinned to the bundled copy and update with BB app releases.
   - The store also lists the **BB Community marketplace** catalog: a manifest
@@ -767,7 +809,7 @@ them by mixing ink into canvas), the `--primary` accent, the secondary text tier
     fails if the listing or its resolved git commit changes after confirmation.
 - Commands:
   - `bb plugin install <src>` — official plugin name (github, docs, memory,
-    tasks), `<entry-id>@<marketplace>`, HTTP(S) Git repository URL, local
+    tasks, tenki), `<entry-id>@<marketplace>`, HTTP(S) Git repository URL, local
     path, `builtin:<name>`,
     `git:<url>[@<ref|semver-range>]`, or `npm:<package>[@<version|tag|range>]`
     (npm on PATH required for `npm:`). Repository URLs and prefixes `path:` /
