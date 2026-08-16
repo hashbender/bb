@@ -21,6 +21,7 @@ The official plugins are:
 | `plugins/docs`   | `bb-plugin-simple-notes` | `docs`      | `simple-notes` |
 | `plugins/memory` | `bb-plugin-memory`       | `memory`    | `memory`       |
 | `plugins/tasks`  | `bb-plugin-tasks`        | `tasks`     | `tasks`        |
+| `plugins/tenki`  | `bb-plugin-tenki`        | `tenki`     | `tenki`        |
 
 ## Releasing a change
 

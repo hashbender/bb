@@ -67,6 +67,57 @@ provider list --environment "$BB_ENVIRONMENT_ID" --json` and then `bb provider
 models <provider-id> --environment "$BB_ENVIRONMENT_ID" --json` before writing
 an explicit selection; never guess ACP model IDs.
 
+The Tenki Cloud plugin is an opt-in official plugin bundled with the app.
+After pairing `bb connect`, install and configure it with:
+
+  bb plugin install tenki
+  bb plugin config tenki set apiKey <tk-workspace-api-key>
+  bb plugin reload tenki
+  bb tenki create [--name <name>] [--json]
+  bb tenki list [--json]
+  bb tenki status <sandbox-id> [--json]
+  bb tenki pause <sandbox-id> [--json]
+  bb tenki resume <sandbox-id> [--json]
+  bb tenki terminate <sandbox-id> --yes [--json]
+
+Create returns a Tenki sandbox id and its enrolled BB machine id. A
+provider-free smoke test runs a BB terminal command on that machine:
+
+  bb terminal create --machine <machine-id> --command 'sh -lc "node --version; sleep 5"' --json
+  bb terminal output <terminal-id>
+
+To run an agent, first log the provider in on that machine (and configure Git
+credentials before cloning a private repository), then use `bb project source
+add <project-id> --machine <machine-id> --clone` and `bb thread spawn --project
+<project-id> --machine <machine-id> --prompt "..."`.
+
+SDK callers pass an output schema to the generic plugin RPC surface:
+
+```ts
+import { z } from "zod";
+
+const created = await sdk.plugins.callRpc({
+  pluginId: "tenki",
+  method: "create",
+  input: { name: "demo" },
+  outputSchema: z
+    .object({
+      sandboxId: z.string(),
+      hostId: z.string().nullable(),
+      hostStatus: z.enum(["connected", "disconnected"]).nullable(),
+    })
+    .passthrough(),
+});
+```
+
+Use the same call with `list` (`input: null`) or `status`, `pause`, `resume`,
+and `terminate` (`input: { sandboxId }`) and a matching output schema. The
+plugin enables outbound networking only. Sandboxes use 2 vCPU, 4096 MiB, a
+10 GiB disk, and a two-hour hard lifetime by default. Settings
+`maxDurationMinutes` (30–1440) and `pauseRetentionMinutes` (60–10080) change
+those bounds for future sandboxes. Explicitly terminate demos to remove both
+the Tenki session and BB machine.
+
 The Memory plugin is an opt-in install, bundled with the app:
 `bb plugin install memory`. Once installed, it injects a compact global and
 current-project memory index into agent context and progressively discloses
@@ -153,7 +204,7 @@ added/updated/unchanged counts.
                                  the app plus every registered marketplace
                                  catalog
   bb plugin install <entry>      Install a bundled official plugin by name
-                                 (github, docs, memory, tasks),
+                                 (github, docs, memory, tasks, tenki),
                                  <entry-id>@<marketplace>, a Git repository
                                  URL, local path, builtin:<name>,
                                  git:<url>[@<ref|semver-range>], or
@@ -289,12 +340,12 @@ rollback, and remove keep working per plugin.
 
 BB Official plugins
 
-BB's official plugins — GitHub, Docs, Memory, and Tasks — ship bundled inside
+BB's official plugins — GitHub, Docs, Memory, Tasks, and Tenki Cloud — ship bundled inside
 the app itself. They appear in Extensions → Plugins → Browse
 and install with one click from the local bundled copy: no network, no
 download, no separate release. Install from the CLI by bare name
 (`bb plugin install github`, `bb plugin install docs`, `bb plugin install
-memory`, or `bb plugin install tasks`). Installed official plugins are pinned
+memory`, `bb plugin install tasks`, or `bb plugin install tenki`). Installed official plugins are pinned
 to the bundled copy and update automatically when the BB app updates.
 
 The BB Community marketplace (reserved name `bb-community`) lists reviewed
@@ -639,7 +690,7 @@ in a checkout). The builtin `inline-vis` plugin renders
 path-shaped, sandboxed worktree HTML iframe preview; `height` is optional.
 Its card header includes an open-in-sidebar action for the source HTML file.
 The `plugins/` directory contains every bundled plugin: the auto-installed
-builtins and the store-only BB Official GitHub, Docs, Memory, and Tasks
+builtins and the store-only BB Official GitHub, Docs, Memory, Tasks, and Tenki Cloud
 plugins. The `examples/plugins/` reference plugins cover slack-bot (webhook
 bot), agent-enrichment (agent surfaces), composer-customization (all composer
 regions), and t3sidebar (a replacement sidebar thread list). Thread Hover

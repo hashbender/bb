@@ -98,6 +98,7 @@ describe("official plugin registry invariants", () => {
       secrets: "Developer tools",
       "side-chat": "Agent interaction",
       tasks: "Workflow management",
+      tenki: "Host access",
       workflows: "Workflow management",
     };
 

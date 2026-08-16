@@ -1805,6 +1805,9 @@ BB Official plugins in `plugins/` (a bb checkout):
   side-panel-only `useComposer()` quote/mention actions.
 - `memory` — provider-independent durable agent memory with global/project
   scopes, progressive disclosure, CLI commands, and a Settings editor.
+- `tenki` — server-only Tenki Cloud lifecycle integration that provisions an
+  outbound-only microVM, enrolls BB's existing host daemon through Connect,
+  and exposes matching plugin CLI and RPC methods.
 
 Remaining reference examples in `examples/plugins/`:
 

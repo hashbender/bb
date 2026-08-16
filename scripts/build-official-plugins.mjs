@@ -43,14 +43,22 @@ if (typeof bbPackage.version !== "string") {
 for (const plugin of selected) {
   const rootDirectory = resolve(repositoryRoot, "plugins", plugin);
   await rm(resolve(rootDirectory, "dist"), { recursive: true, force: true });
+  const pluginPackage = JSON.parse(
+    await readFile(resolve(rootDirectory, "package.json"), "utf8"),
+  );
 
   const server = await buildPluginServer(
     rootDirectory,
     bbPackage.version,
     toolchain,
   );
-  const app = await buildPluginApp(rootDirectory, bbPackage.version, toolchain);
+  const app =
+    typeof pluginPackage.bb?.app === "string"
+      ? await buildPluginApp(rootDirectory, bbPackage.version, toolchain)
+      : null;
   console.log(
-    `${plugin}: built ${server.jsPath}, ${server.metaPath}, ${app.jsPath}, ${app.cssPath}, and ${app.metaPath}`,
+    app === null
+      ? `${plugin}: built ${server.jsPath} and ${server.metaPath}`
+      : `${plugin}: built ${server.jsPath}, ${server.metaPath}, ${app.jsPath}, ${app.cssPath}, and ${app.metaPath}`,
   );
 }
